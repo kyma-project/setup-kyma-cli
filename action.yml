@@ -55,7 +55,12 @@ runs:
       id: calculate
       shell: bash
       run: |
-        KYMA_CLI_VERSION="${{ inputs.version }}"
+        VERSION="${VERSION:-latest}"
+        if [[ ! "${VERSION}" =~ ^([0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?|latest|stable|nightly)$ ]]; then
+          echo "::error::Invalid version '${VERSION}'. Expected semver (e.g. 3.1.0) or one of: latest, stable, nightly."
+          exit 1
+        fi
+        KYMA_CLI_VERSION="${VERSION}"
         AUTH_FLAG=(${{ steps.choose_token.outputs.flag }})
 
         if [[ -z "${KYMA_CLI_VERSION}" || "${KYMA_CLI_VERSION}" == "latest" ]]; then
@@ -116,6 +121,7 @@ runs:
         fi
       env:
         TARGET_DIR: ${{ inputs.target-dir }}
+        VERSION: ${{ inputs.version }}
     - name: Kyma CLI cache"
       id: cache
       uses: actions/cache@v6

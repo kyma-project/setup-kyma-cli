@@ -47,3 +47,21 @@ jobs:
           force: "true"
       - name: Check installation
         run: "kyma version"
+  injection-safety:
+    name: "Reject version with metacharacters"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Attempt injection via version input
+        id: attempt
+        uses: ./
+        with:
+          version: "3.1.0; echo injected"
+        continue-on-error: true
+      - name: Assert the action rejected the bad version
+        run: |
+          if [[ "${{ steps.attempt.outcome }}" != "failure" ]]; then
+            echo "FAIL: version injection attempt was not rejected"
+            exit 1
+          fi
+          echo "PASS: version injection attempt was correctly rejected"
