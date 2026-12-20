@@ -11,7 +11,7 @@ Setup Kyma CLI is an GitHub Action that installs [Kyma CLI](https://github.com/k
 
 ## Usage
 
-This action downloads the Kyma CLI binary, and caches the result.
+This action downloads the Kyma CLI binary and verifies it against the `checksums.txt` published with the release.
 
 This action can be used in a GitHub Actions workflow file as follows:
 
@@ -45,7 +45,7 @@ A GitHub token used for Kyma CLI download. Default is `${{github.token}}`.
 
 ### `force`
 
-Boolean to tell the action to download Kyma CLI even if cache with the executable exits. Default is `false`.
+Deprecated, has no effect. The action no longer caches the CLI; it always downloads and verifies it. The input is kept for backward compatibility.
 
 ## Contributing
 <!--- mandatory section - do not change this! --->
