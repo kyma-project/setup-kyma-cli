@@ -169,14 +169,10 @@ runs:
         fi
 
         if [[ "${OS}" == "Windows" ]]; then
-          # Newer windows-latest images no longer ship unzip in Git Bash. Fall back
-          # to the bsdtar bundled with Windows (System32\tar.exe), which reads zip;
-          # the GNU tar from Git Bash on PATH cannot.
-          if command -v unzip >/dev/null 2>&1; then
-            unzip "${CLI_TMPDIR}/cli.zip" -d "${CLI_TMPDIR}"
-          else
-            "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "${CLI_TMPDIR}/cli.zip" -C "${CLI_TMPDIR}"
-          fi
+          # Use the bsdtar shipped with Windows (System32\tar.exe) by absolute path:
+          # newer windows-latest images no longer have unzip, the GNU tar from Git
+          # Bash on PATH cannot read zip, and an absolute path does not depend on PATH.
+          "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "${CLI_TMPDIR}/cli.zip" -C "${CLI_TMPDIR}"
           mkdir -p "${TARGET_PATH%/kyma.exe}"
           mv "${CLI_TMPDIR}/kyma.exe" "${TARGET_PATH}"
           rm -r "${CLI_TMPDIR}"
