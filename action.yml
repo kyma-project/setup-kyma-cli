@@ -169,7 +169,7 @@ runs:
         fi
 
         if [[ "${OS}" == "Windows" ]]; then
-          unzip "${CLI_TMPDIR}/cli.zip" -d "${CLI_TMPDIR}"
+          "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "${CLI_TMPDIR}/cli.zip" -C "${CLI_TMPDIR}"
           mkdir -p "${TARGET_PATH%/kyma.exe}"
           mv "${CLI_TMPDIR}/kyma.exe" "${TARGET_PATH}"
           rm -r "${CLI_TMPDIR}"
