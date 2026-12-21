@@ -38,7 +38,11 @@ runs:
         if [[ "${ID_TOKEN_AUTO_REFRESH}" == "true" ]]; then
           generate_flags+=("--id-token-auto-refresh")
         fi
-        kubeconfig_path="action_kubeconfig.yaml"
+        # Keep the credential file out of the workspace (so it cannot be swept into
+        # artifacts) and readable only by the runner user. RUNNER_TEMP is wiped by
+        # the runner at the end of the job. app-push reads this same path.
+        umask 077
+        kubeconfig_path="${RUNNER_TEMP}/kyma_action_kubeconfig.yaml"
         generate_flags+=("--output" "${kubeconfig_path}")
         kyma alpha kubeconfig generate "${generate_flags[@]}"
 

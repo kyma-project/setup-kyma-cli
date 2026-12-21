@@ -96,11 +96,16 @@ runs:
       shell: bash
       id: app-push
       run: |
-        echo "${KUBECONFIG}" > "input_kubeconfig.yaml"
-        kubeconfig_path="action_kubeconfig.yaml"
+        # Credential files live in RUNNER_TEMP (outside the workspace, wiped by the
+        # runner at job end) with owner-only permissions, and are removed on any
+        # exit of this step, including failures of kyma app push or kubectl wait.
+        umask 077
+        kubeconfig_path="${RUNNER_TEMP}/kyma_action_kubeconfig.yaml"
         if [[ -n "${KUBECONFIG}" ]]; then
-          kubeconfig_path="input_kubeconfig.yaml"
+          kubeconfig_path="$(mktemp "${RUNNER_TEMP}/kyma_input_kubeconfig.XXXXXX")"
+          printf '%s\n' "${KUBECONFIG}" > "${kubeconfig_path}"
         fi
+        trap 'rm -f "${kubeconfig_path}"' EXIT
         export KUBECONFIG="${kubeconfig_path}"
 
         push_flags=()
@@ -214,8 +219,6 @@ runs:
           echo "# Application deployed :rocket:" >> $GITHUB_STEP_SUMMARY
           echo "App URL: [${app_url}](${app_url}) " >> $GITHUB_STEP_SUMMARY
         fi
-
-        rm "${kubeconfig_path}"
       env:
         KUBECONFIG: "${{ inputs.kubeconfig }}"
         #basic configuration
