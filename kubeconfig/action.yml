@@ -28,7 +28,6 @@ runs:
   steps:
     - name: "get OIDC kubeconfig"
       id: oidc
-      if: ${{ inputs.kubeconfig == '' }}
       shell: bash
       run: |
         generate_flags=()
@@ -46,12 +45,30 @@ runs:
         generate_flags+=("--output" "${kubeconfig_path}")
         kyma alpha kubeconfig generate "${generate_flags[@]}"
 
-        echo 'kubeconfig<<EOF'  >> $GITHUB_OUTPUT
-        cat "${kubeconfig_path}" >> $GITHUB_OUTPUT
-        echo 'EOF' >> $GITHUB_OUTPUT
+        # The kubeconfig carries credentials generated at runtime (a static OIDC
+        # ID token, or the ID token request token in auto-refresh mode). GitHub
+        # does not know these values are secret, so register them with the log
+        # masker before they are exposed as step outputs. Otherwise they appear
+        # in clear wherever a consumer passes the outputs through `env:`.
+        while IFS= read -r credential; do
+          credential="${credential#[\"\']}"
+          credential="${credential%[\"\']}"
+          if [[ -n "${credential}" ]]; then
+            echo "::add-mask::${credential}"
+          fi
+        done < <(sed -n 's/^[[:space:]]*token:[[:space:]]*//p' "${kubeconfig_path}")
+        if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+          echo "::add-mask::${ACTIONS_ID_TOKEN_REQUEST_TOKEN}"
+        fi
 
-        kubeconfig64="$(cat "${kubeconfig_path}" | base64 -w 0)"
-        echo "kubeconfig_base=${kubeconfig64}" >> $GITHUB_OUTPUT
+        # The base64 form does not match the masked raw values, so mask it too.
+        kubeconfig64="$(base64 -w 0 < "${kubeconfig_path}")"
+        echo "::add-mask::${kubeconfig64}"
+
+        echo 'kubeconfig<<EOF'  >> "${GITHUB_OUTPUT}"
+        cat "${kubeconfig_path}" >> "${GITHUB_OUTPUT}"
+        echo 'EOF' >> "${GITHUB_OUTPUT}"
+        echo "kubeconfig_base=${kubeconfig64}" >> "${GITHUB_OUTPUT}"
       env:
         AUDIENCE: "${{ inputs.audience }}"
         API_SERVER_URL: "${{ inputs.api-server-url }}"
