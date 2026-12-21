@@ -14,7 +14,7 @@ inputs:
     required: false
     default: ""
   force:
-    description: "Skip cache and force reinstallation"
+    description: "Deprecated, has no effect. The CLI is always downloaded and verified; kept for backward compatibility."
     required: false
     default: "false"
 runs:
@@ -51,7 +51,7 @@ runs:
 
         echo "No valid token provided, proceeding without authentication. Note that this may cause issues with API rate limits."
 
-    - name: "Calculate cache key"
+    - name: "Resolve version and install path"
       id: calculate
       shell: bash
       run: |
@@ -122,17 +122,8 @@ runs:
       env:
         TARGET_DIR: ${{ inputs.target-dir }}
         VERSION: ${{ inputs.version }}
-    - name: Kyma CLI cache"
-      id: cache
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: |
-          ${{ steps.calculate.outputs.kyma_cli_path }}
-        key: kyma-cli-${{ runner.os }}-${{ steps.calculate.outputs.kyma_cli_arch }}-${{ steps.calculate.outputs.kyma_cli_version }}
-
     - name: "Install Kyma CLI"
       id: install
-      if: steps.cache.outputs.cache-hit != 'true' || inputs.force == 'true' || steps.calculate.outputs.kyma_cli_version == '0.0.0-dev'
       shell: bash
       run: |
         set -e
@@ -167,6 +158,29 @@ runs:
           rm -rf "${CLI_TMPDIR}"
           exit 1
         fi
+
+        # Verify the archive against checksums.txt published with the same release.
+        CHECKSUMS_HTTP_CODE=$(curl -L -s \
+          "${AUTH_FLAG[@]}" \
+          "https://github.com/kyma-project/cli/releases/download/${KYMA_CLI_VERSION}/checksums.txt" \
+          -o "${CLI_TMPDIR}/checksums.txt" -w "%{http_code}")
+        if [[ "${CHECKSUMS_HTTP_CODE}" -ne 200 ]]; then
+          echo "::error::Failed to download checksums.txt for Kyma CLI ${KYMA_CLI_VERSION}. HTTP status code: ${CHECKSUMS_HTTP_CODE}"
+          rm -rf "${CLI_TMPDIR}"
+          exit 1
+        fi
+        expected_sha="$(awk -v f="${filename}" '$2 == f { print $1 }' "${CLI_TMPDIR}/checksums.txt")"
+        if command -v sha256sum >/dev/null 2>&1; then
+          actual_sha="$(sha256sum "${CLI_TMPDIR}/cli.${EXT}" | awk '{ print $1 }')"
+        else
+          actual_sha="$(shasum -a 256 "${CLI_TMPDIR}/cli.${EXT}" | awk '{ print $1 }')"
+        fi
+        if [[ -z "${expected_sha}" || "${expected_sha}" != "${actual_sha}" ]]; then
+          echo "::error::Checksum verification failed for ${filename} (expected '${expected_sha}', got '${actual_sha}')"
+          rm -rf "${CLI_TMPDIR}"
+          exit 1
+        fi
+        echo "Checksum verified for ${filename}: ${actual_sha}"
 
         if [[ "${OS}" == "Windows" ]]; then
           "$(cygpath -u "${SYSTEMROOT:-C:\\Windows}")/System32/tar.exe" -xf "${CLI_TMPDIR}/cli.zip" -C "${CLI_TMPDIR}"
